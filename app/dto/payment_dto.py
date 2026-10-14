@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, AliasChoices
 from app.domain.enums import GatewayType
 from app.dto.gateway_dto import NormalizedCheckoutData
 
@@ -11,6 +11,7 @@ class CreatePaymentRequest(BaseModel):
     gateway: GatewayType = Field(..., description="RAZORPAY, STRIPE, or PAYPAL")
     return_url: Optional[str] = Field(None, description="Frontend success return URL for redirects")
     cancel_url: Optional[str] = Field(None, description="Frontend cancel return URL for redirects")
+    metadata: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Custom metadata dictionary")
 
 class CreatePaymentResponse(BaseModel):
     payment_id: str
@@ -21,7 +22,12 @@ class CreatePaymentResponse(BaseModel):
     currency: str
     gateway: GatewayType
     status: str
+    metadata: Optional[Dict[str, Any]] = Field(default_factory=dict, validation_alias=AliasChoices("meta_data", "metadata"), serialization_alias="metadata")
     checkout: NormalizedCheckoutData
+
+    class Config:
+        from_attributes = True
+        populate_by_name = True
 
 class VerifyPaymentRequest(BaseModel):
     app_id: str
@@ -48,8 +54,15 @@ class PaymentStatusResponse(BaseModel):
     gateway_order_id: Optional[str] = None
     gateway_payment_id: Optional[str] = None
     status: str
+    metadata: Optional[Dict[str, Any]] = Field(default_factory=dict, validation_alias=AliasChoices("meta_data", "metadata"), serialization_alias="metadata")
     created_at: datetime
     updated_at: datetime
 
     class Config:
         from_attributes = True
+        populate_by_name = True
+
+class UpdatePaymentRequest(BaseModel):
+    status: Optional[str] = Field(None, description="PENDING, SUCCESS, or FAILED")
+    metadata: Optional[Dict[str, Any]] = Field(None, description="Custom metadata dictionary")
+

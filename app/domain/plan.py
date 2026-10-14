@@ -1,5 +1,6 @@
 from datetime import datetime
-from sqlalchemy import String, Float, Integer, Boolean, DateTime, ForeignKey
+from typing import Optional, Dict, Any
+from sqlalchemy import String, Float, Integer, Boolean, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from app.domain.base import Base
 
@@ -13,4 +14,10 @@ class Plan(Base):
     currency: Mapped[str] = mapped_column(String(3), default="INR")
     duration_days: Mapped[int] = mapped_column(Integer, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    meta_data: Mapped[Optional[Dict[str, Any]]] = mapped_column("metadata", JSON, nullable=True, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    def __init__(self, **kwargs):
+        if "metadata" in kwargs and "meta_data" not in kwargs:
+            kwargs["meta_data"] = kwargs.pop("metadata")
+        super().__init__(**kwargs)

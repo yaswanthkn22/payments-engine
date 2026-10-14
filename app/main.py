@@ -1,6 +1,9 @@
+import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 from app.core.config import settings
 from app.core.database import init_db
 from app.controllers import (
@@ -8,15 +11,19 @@ from app.controllers import (
     plan_router,
     payment_router,
     webhook_router,
-    entitlement_router
+    entitlement_router,
+    admin_auth_router
 )
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: initialize database tables
-    await init_db()
+    # Startup: initialize database tables for local SQLite development
+    try:
+        await init_db()
+    except Exception:
+        # In Cloudflare Workers or serverless environments, schema is managed via Wrangler
+        pass
     yield
-    # Shutdown logic if any
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -35,19 +42,36 @@ app.add_middleware(
 )
 
 # Register Controller Routers
+app.include_router(admin_auth_router)
 app.include_router(app_router)
 app.include_router(plan_router)
 app.include_router(payment_router)
 app.include_router(webhook_router)
 app.include_router(entitlement_router)
 
+# Mount Static Files for Admin Dashboard
+static_admin_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "admin")
+if os.path.exists(static_admin_dir):
+    app.mount("/admin", StaticFiles(directory=static_admin_dir, html=True), name="admin")
+
 @app.get("/", tags=["Health Check"])
-async def root():
+async def root(request: Request):
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept:
+        return RedirectResponse(url="/admin")
     return {
         "status": "online",
         "service": settings.PROJECT_NAME,
         "docs_url": "/docs"
     }
+
+
+# Cloudflare Python Workers ASGI Entrypoint
+try:
+    from workers import asgi
+    default = asgi.entrypoint(app)
+except ImportError:
+    default = None
 
 if __name__ == "__main__":
     import uvicorn

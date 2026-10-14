@@ -5,6 +5,7 @@ from app.domain.app_gateway_config import AppGatewayConfig
 from app.domain.plan import Plan
 from app.domain.payment import Payment
 from app.domain.user_entitlement import UserEntitlement
+from app.domain.admin import Admin
 
 __all__ = [
     "Base",
@@ -15,5 +16,7 @@ __all__ = [
     "AppGatewayConfig",
     "Plan",
     "Payment",
-    "UserEntitlement"
+    "UserEntitlement",
+    "Admin"
 ]
+

@@ -9,14 +9,14 @@ from app.dto.payment_dto import (
     CreatePaymentRequest,
     CreatePaymentResponse,
     VerifyPaymentRequest,
-    VerifyPaymentResponse
+    VerifyPaymentResponse,
+    UpdatePaymentRequest
 )
 from app.repositories.payment_repo import PaymentRepository
 from app.repositories.plan_repo import PlanRepository
 from app.repositories.app_config_repo import AppConfigRepository
 from app.repositories.entitlement_repo import EntitlementRepository
 from app.gateways.factory import PaymentGatewayFactory
-from app.core.security import decrypt_credentials
 
 class PaymentService:
     def __init__(self, session: AsyncSession):
@@ -37,10 +37,8 @@ class PaymentService:
         if not config:
             raise ValueError(f"Gateway '{req.gateway.value}' is not configured or inactive for app '{req.app_id}'.")
 
-        decrypted_creds = decrypt_credentials(config.encrypted_credentials)
-
         # 3. Instantiate Gateway using Factory
-        gateway = PaymentGatewayFactory.get_gateway(req.gateway, decrypted_creds)
+        gateway = PaymentGatewayFactory.get_gateway(req.gateway, config.credentials)
 
         # 4. Generate Internal Payment ID & Call Gateway
         internal_payment_id = f"pay_{uuid.uuid4().hex[:20]}"
@@ -63,7 +61,8 @@ class PaymentService:
             amount=plan.amount,
             currency=plan.currency,
             gateway_order_id=checkout_data.gateway_order_id,
-            status=PaymentStatus.PENDING.value
+            status=PaymentStatus.PENDING.value,
+            meta_data=req.metadata or {}
         )
         await self.payment_repo.create(payment)
         await self.session.commit()
@@ -78,6 +77,7 @@ class PaymentService:
             currency=plan.currency,
             gateway=req.gateway,
             status=payment.status,
+            metadata=payment.meta_data or {},
             checkout=checkout_data
         )
 
@@ -101,8 +101,7 @@ class PaymentService:
         if not config:
             raise ValueError(f"Gateway configuration for '{req.gateway.value}' not found.")
 
-        decrypted_creds = decrypt_credentials(config.encrypted_credentials)
-        gateway = PaymentGatewayFactory.get_gateway(req.gateway, decrypted_creds)
+        gateway = PaymentGatewayFactory.get_gateway(req.gateway, config.credentials)
 
         is_valid = await gateway.verify_payment(req.payload)
         if not is_valid:
@@ -135,8 +134,7 @@ class PaymentService:
         if not config:
             raise ValueError(f"Gateway config not found for app '{app_id}' and gateway '{gateway_type}'.")
 
-        decrypted_creds = decrypt_credentials(config.encrypted_credentials)
-        gateway = PaymentGatewayFactory.get_gateway(gateway_type, decrypted_creds)
+        gateway = PaymentGatewayFactory.get_gateway(gateway_type, config.credentials)
 
         result = await gateway.parse_webhook(raw_body, headers)
         if result.get("is_paid"):
@@ -195,3 +193,46 @@ class PaymentService:
 
     async def get_user_payments(self, app_id: str, user_id: str) -> Sequence[Payment]:
         return await self.payment_repo.get_user_payments(app_id, user_id)
+
+    async def get_paginated_payments(
+        self,
+        page: int = 1,
+        page_size: int = 20,
+        app_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        gateway: Optional[str] = None,
+        status: Optional[str] = None,
+        search: Optional[str] = None
+    ) -> tuple[Sequence[Payment], int]:
+        filters = []
+        if app_id:
+            filters.append(Payment.app_id == app_id)
+        if user_id:
+            filters.append(Payment.user_id == user_id)
+        if gateway:
+            filters.append(Payment.gateway == gateway)
+        if status:
+            filters.append(Payment.status == status)
+        if search:
+            filters.append(Payment.id.ilike(f"%{search}%") | Payment.user_id.ilike(f"%{search}%"))
+
+        skip = (page - 1) * page_size
+        total = await self.payment_repo.count(where_clauses=filters)
+        items = await self.payment_repo.get_paginated(skip=skip, limit=page_size, order_by=Payment.created_at.desc(), where_clauses=filters)
+        return items, total
+
+    async def update_payment(self, payment_id: str, req: UpdatePaymentRequest) -> Payment:
+        payment = await self.payment_repo.get_by_id(payment_id)
+        if not payment:
+            raise ValueError(f"Payment '{payment_id}' not found.")
+        if req.status is not None:
+            payment.status = req.status
+        if req.metadata is not None:
+            payment.meta_data = req.metadata
+        await self.payment_repo.update(payment)
+        await self.session.commit()
+        return payment
+
+    async def update_payment_status(self, payment_id: str, new_status: str) -> Payment:
+        return await self.update_payment(payment_id, UpdatePaymentRequest(status=new_status))
+

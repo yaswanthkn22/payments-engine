@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import Optional
-from sqlalchemy import String, Float, DateTime, ForeignKey
+from typing import Optional, Dict, Any
+from sqlalchemy import String, Float, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from app.domain.base import Base
 
@@ -18,5 +18,11 @@ class Payment(Base):
     gateway_order_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     gateway_payment_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="PENDING")
+    meta_data: Mapped[Optional[Dict[str, Any]]] = mapped_column("metadata", JSON, nullable=True, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __init__(self, **kwargs):
+        if "metadata" in kwargs and "meta_data" not in kwargs:
+            kwargs["meta_data"] = kwargs.pop("metadata")
+        super().__init__(**kwargs)

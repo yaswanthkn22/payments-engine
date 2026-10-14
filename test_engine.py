@@ -35,8 +35,9 @@ async def run_end_to_end_test():
         app_id = "project_alpha"
         print(f"\n[2] Onboarding App Tenant '{app_id}'...")
         try:
-            app = await app_service.create_app(CreateAppRequest(id=app_id, name="Project Alpha DevTool"))
-            print(f"    App created: {app.id} ({app.name})")
+            app, api_key = await app_service.create_app(CreateAppRequest(id=app_id, name="Project Alpha DevTool"))
+            print(f"    App created: {app.id} ({app.name}) | Key Prefix: {app.api_key_prefix}")
+            print(f"    Secret API Key: {api_key}")
         except ValueError:
             app = await app_service.get_app(app_id)
             print(f"    App already exists: {app.id}")

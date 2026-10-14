@@ -1,0 +1,17 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "payments-engine"
+main = "app/main.py"
+compatibility_date = "2026-09-21"
+compatibility_flags = ["python_workers"]
+
+[vars]
+PROJECT_NAME = "Payments Engine"
+DATABASE_ENVIRONMENT = "D1"
+DEBUG = "false"
+# Valid 32 url-safe base64-encoded Fernet key for credential encryption at rest
+ENCRYPTION_KEY = "GBY6pAOYUJPflPl06kY-oq1BBeJrZOl2fX0VNRg7WcU="
+
+[[d1_databases]]
+binding = "DB"
+database_name = "payments_db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

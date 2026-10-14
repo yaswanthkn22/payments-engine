@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payments Engine — Admin Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              300: '#6ee7b7',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #f7faf8;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f3;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col font-sans">
+
+  <!-- ==================== AUTH VIEW ==================== -->
+  <div id="auth-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-brand-50/60 via-slate-50 to-brand-50/30">
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-xl shadow-brand-900/5 border border-brand-100/80 p-8">
+      
+      <!-- Logo & Header -->
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-50 border border-brand-200/80 text-brand-700 mb-4 shadow-sm">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Payments Engine</h1>
+        <p class="text-sm text-slate-500 mt-1">Admin Dashboard Portal</p>
+      </div>
+
+      <!-- Step 1: Email Check Form -->
+      <form id="check-email-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Admin Email</label>
+          <input type="email" id="admin-email-input" required placeholder="name@company.com"
+                 class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm transition" />
+        </div>
+        <div id="check-email-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
+        <button type="submit" id="check-email-btn"
+                class="w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-3 px-4 rounded-xl text-sm transition shadow-sm shadow-brand-600/30 flex items-center justify-center gap-2">
+          <span>Continue</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+        </button>
+      </form>
+
+      <!-- Step 2A: Setup First-Time Admin Form -->
+      <form id="setup-form" class="hidden space-y-4">
+        <div class="bg-brand-50/80 border border-brand-200/60 rounded-xl p-3 text-xs text-brand-800">
+          <strong>Authorized Whitelist Email:</strong> <span id="setup-email-display"></span>
+          <p class="mt-1 text-slate-600">Please set up your administrator profile and choose a password.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Full Name</label>
+          <input type="text" id="setup-name-input" required placeholder="e.g. Jane Doe"
+                 class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Password</label>
+          <input type="password" id="setup-password-input" required minlength="8" placeholder="At least 8 characters"
+                 class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm" />
+        </div>
+        <div id="setup-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
+        <button type="submit" id="setup-submit-btn"
+                class="w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-3 px-4 rounded-xl text-sm transition shadow-sm shadow-brand-600/30">
+          Complete Setup & Enter Dashboard
+        </button>
+        <button type="button" id="setup-back-btn" class="w-full text-slate-500 hover:text-slate-700 text-xs text-center py-1">
+          Use a different email
+        </button>
+      </form>
+
+      <!-- Step 2B: Standard Password Login Form -->
+      <form id="login-form" class="hidden space-y-4">
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <span class="text-slate-600 truncate" id="login-email-display"></span>
+          <button type="button" id="login-change-email-btn" class="text-brand-600 hover:underline font-medium text-xs">Change</button>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Password</label>
+          <input type="password" id="login-password-input" required placeholder="Enter your password"
+                 class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm" />
+        </div>
+        <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
+        <button type="submit" id="login-submit-btn"
+                class="w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-3 px-4 rounded-xl text-sm transition shadow-sm shadow-brand-600/30">
+          Sign In
+        </button>
+      </form>
+
+      <div class="mt-8 pt-6 border-t border-slate-100 text-center text-xs text-slate-400">
+        Payments Engine Orchestrator &bull; 24h JWT Session
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== DASHBOARD VIEW ==================== -->
+  <div id="dashboard-view" class="hidden flex-1 flex flex-col min-h-screen">
+    
+    <!-- Top Navbar -->
+    <header class="bg-white border-b border-brand-100/80 sticky top-0 z-30 shadow-xs">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        
+        <!-- Brand Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200 text-brand-700 flex items-center justify-center font-bold text-sm shadow-xs">
+            PE
+          </div>
+          <div>
+            <span class="text-base font-bold text-slate-900 tracking-tight">Payments Engine</span>
+            <span class="hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200">
+              Admin Portal
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Side: User Profile & Logout -->
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2.5 text-right">
+            <div class="hidden sm:block">
+              <div id="admin-user-name" class="text-xs font-semibold text-slate-800">Administrator</div>
+              <div id="admin-user-email" class="text-[11px] text-slate-500">admin@example.com</div>
+            </div>
+            <div class="w-8 h-8 rounded-full bg-brand-100 border border-brand-300 text-brand-800 font-semibold text-xs flex items-center justify-center">
+              A
+            </div>
+          </div>
+          <button id="logout-btn" title="Sign out"
+                  class="text-slate-500 hover:text-slate-800 hover:bg-slate-100 p-2 rounded-xl text-xs font-medium transition flex items-center gap-1.5 border border-slate-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+            <span class="hidden md:inline">Sign Out</span>
+          </button>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- Main Body Container -->
+    <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col md:flex-row gap-6">
+      
+      <!-- Left Sidebar Navigation -->
+      <aside class="w-full md:w-64 flex-shrink-0">
+        <div class="bg-white rounded-2xl border border-brand-100/80 p-3 shadow-xs sticky top-22">
+          <div class="px-3 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            Modules
+          </div>
+          <nav id="sidebar-nav" class="space-y-1">
+            <!-- Rendered dynamically from config.js -->
+          </nav>
+        </div>
+      </aside>
+
+      <!-- Main Content Panel -->
+      <main class="flex-1 flex flex-col min-w-0">
+        
+        <!-- Module Header Card -->
+        <div class="bg-white rounded-2xl border border-brand-100/80 p-6 mb-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 id="module-title" class="text-xl font-bold text-slate-900 tracking-tight">Module</h2>
+            <p id="module-description" class="text-xs text-slate-500 mt-1">Module description</p>
+          </div>
+          <div id="module-actions" class="flex items-center gap-2">
+            <!-- Dynamic Actions (e.g. "+ Add New" button) -->
+          </div>
+        </div>
+
+        <!-- Filter Bar Card -->
+        <div class="bg-white rounded-2xl border border-brand-100/80 p-4 mb-5 shadow-xs">
+          <form id="filter-form" class="flex flex-wrap items-center gap-3">
+            <div id="filter-fields" class="flex flex-wrap items-center gap-3">
+              <!-- Dynamically populated from config.js -->
+            </div>
+            <div class="flex items-center gap-2 ml-auto">
+              <button type="submit" id="apply-filters-btn"
+                      class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium transition shadow-xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                </svg>
+                <span>Apply Filters</span>
+              </button>
+              <button type="button" id="reset-filters-btn"
+                      class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition">
+                Reset
+              </button>
+            </div>
+          </form>
+        </div>
+
+
+        <!-- Data Table Card -->
+        <div class="bg-white rounded-2xl border border-brand-100/80 shadow-xs flex-1 flex flex-col overflow-hidden">
+          
+          <div class="overflow-x-auto flex-1 custom-scrollbar">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50/80 border-b border-slate-100 text-slate-500 uppercase tracking-wider font-semibold text-[11px] sticky top-0">
+                <tr id="table-head-row">
+                  <!-- Columns rendered dynamically -->
+                </tr>
+              </thead>
+              <tbody id="table-body" class="divide-y divide-slate-100 text-slate-700">
+                <!-- Rows rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Empty State -->
+          <div id="empty-state" class="hidden py-16 text-center text-slate-400">
+            <svg class="w-12 h-12 mx-auto mb-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
+            <p class="font-medium">No records found</p>
+            <p class="text-xs text-slate-400 mt-1">Try adjusting your filters or search terms</p>
+          </div>
+
+          <!-- Pagination Footer -->
+          <div class="bg-slate-50/60 border-t border-slate-100 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <div id="pagination-info">
+              Showing 0 to 0 of 0 records
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="prev-page-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium">
+                Previous
+              </button>
+              <div id="pagination-pages" class="flex items-center gap-1"></div>
+              <button id="next-page-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium">
+                Next
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </main>
+
+    </div>
+  </div>
+
+
+  <!-- ==================== RECORD DETAIL & EDIT MODAL ==================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full border border-brand-100 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      
+      <!-- Modal Header -->
+      <div class="bg-slate-50/80 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="modal-title" class="text-base font-bold text-slate-900">Record Details</h3>
+          <p id="modal-subtitle" class="text-xs text-slate-500 mt-0.5">Inspect and edit record values</p>
+        </div>
+        <button id="close-modal-btn" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 space-y-5 max-h-[70vh] overflow-y-auto custom-scrollbar">
+        <!-- Read-only details section -->
+        <div id="modal-readonly-fields" class="bg-slate-50 rounded-xl p-4 border border-slate-100 grid grid-cols-2 gap-3 text-xs"></div>
+
+        <!-- Editable Form -->
+        <form id="modal-edit-form" class="space-y-4">
+          <div id="modal-editable-fields" class="space-y-3"></div>
+        </form>
+
+        <!-- Special Action Box (e.g. Rotate API Key for apps) -->
+        <div id="modal-special-actions" class="hidden pt-3 border-t border-slate-100"></div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-slate-50/80 px-6 py-3.5 border-t border-slate-100 flex items-center justify-end gap-2.5">
+        <button id="cancel-modal-btn" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition">
+          Close
+        </button>
+        <button id="save-modal-btn" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/30 transition">
+          Save Changes
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- ==================== CREATE NEW RECORD MODAL ==================== -->
+  <div id="create-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full border border-brand-100 shadow-2xl overflow-hidden">
+      <div class="bg-slate-50/80 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="create-modal-title" class="text-base font-bold text-slate-900">Create Record</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Enter details to create a new item</p>
+        </div>
+        <button id="close-create-modal-btn" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="create-record-form" class="p-6 space-y-4">
+        <div id="create-modal-fields" class="space-y-3"></div>
+        <div id="create-modal-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
+        
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <button type="button" id="cancel-create-modal-btn" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition">
+            Cancel
+          </button>
+          <button type="submit" id="submit-create-btn" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/30 transition">
+            Create
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ==================== API KEY REVEAL POPUP MODAL ==================== -->
+  <div id="key-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full border border-brand-200/80 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      
+      <!-- Modal Header -->
+      <div class="p-6 pb-4">
+        <div class="flex items-start justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-brand-50 border border-brand-200/80 text-brand-700 flex items-center justify-center shadow-xs">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 id="key-modal-title" class="text-base font-bold text-slate-900 tracking-tight">Secret API Key Generated</h3>
+              <p id="key-modal-subtitle" class="text-xs text-slate-500 mt-0.5">App: <span class="font-semibold text-slate-700" id="key-modal-app-id"></span></p>
+            </div>
+          </div>
+          <button id="close-key-modal-x-btn" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Warning Alert -->
+        <div class="mt-4 bg-amber-50/90 border border-amber-200/80 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
+          <svg class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+          </svg>
+          <div>
+            <span class="font-bold">Save this key now!</span> For security, it is stored as a one-way hash and will <span class="font-bold underline">never</span> be shown again.
+          </div>
+        </div>
+
+        <!-- API Key Box with Copy Button -->
+        <div class="mt-4 space-y-1.5">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Plaintext API Key (Secret)</label>
+          <div class="relative bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3 shadow-inner">
+            <code id="key-modal-value" class="font-mono text-xs text-emerald-400 truncate select-all flex-1 tracking-wide">
+              pe_app_live_...
+            </code>
+            <button id="copy-key-btn" type="button" class="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs shadow-xs transition active:scale-95">
+              <svg id="copy-key-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+              </svg>
+              <span id="copy-key-text">Copy Key</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Header Usage Instruction -->
+        <div class="mt-4 bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-600">
+          <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Client Header Authentication</div>
+          <div class="font-mono text-[11px] bg-white border border-slate-200 rounded-lg p-2 text-slate-800 break-all">
+            X-API-Key: <span id="key-modal-usage-key" class="text-emerald-700 font-semibold">pe_...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="bg-slate-50/80 px-6 py-3.5 border-t border-slate-100 flex items-center justify-end">
+        <button id="close-key-modal-btn" class="px-5 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/30 transition">
+          I Have Copied & Saved This Key
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATIONS ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+
+  <!-- Scripts -->
+  <script src="/admin/config.js"></script>
+  <script src="/admin/app.js"></script>
+</body>
+</html>

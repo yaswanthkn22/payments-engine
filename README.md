@@ -76,7 +76,9 @@ uvicorn app.main:app --reload --port 8000
 
 ## 🔄 End-to-End Workflow & REST API Endpoints
 
-### 1. Onboard a New App / Tenant
+### 1. Onboard a New App / Tenant & Receive Secret API Key
+When a client application registers with the engine, it receives a secure, secret API key (e.g. `pe_project__37bc3b91...`). The key is hashed with SHA-256 and only the hash and prefix are stored in the database. The raw API key is returned **ONLY ONCE** upon creation:
+
 ```http
 POST /api/v1/apps
 Content-Type: application/json
@@ -87,17 +89,41 @@ Content-Type: application/json
 }
 ```
 
+**Response (HTTP 201 Created):**
+```json
+{
+  "id": "project_alpha",
+  "name": "Project Alpha DevTool",
+  "api_key": "pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f",
+  "api_key_prefix": "pe_project__37bc",
+  "created_at": "2026-10-14T11:14:56.223966"
+}
+```
+
+> [!IMPORTANT]
+> **Tenant Authentication**: All tenant-scoped endpoints (`/plans`, `/payments/*`, `/entitlements/*`, `/apps/{app_id}/*`) require the `X-API-Key` HTTP header.
+> The engine ensures strict multi-tenant isolation: an API key issued to `project_alpha` cannot query or manipulate resources belonging to `project_beta` (HTTP 403 Forbidden).
+
+#### API Key Rotation
+If a key is ever compromised, apps can rotate their key instantly:
+```http
+POST /api/v1/apps/project_alpha/rotate-key
+X-API-Key: pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f
+```
+
 ### 2. Configure Per-App Gateway Credentials (Encrypted)
 Each project brings its own merchant account. Secrets are encrypted at rest using AES-256 before being written to SQLite/D1.
 
 ```http
 POST /api/v1/apps/project_alpha/gateways
+X-API-Key: pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f
 Content-Type: application/json
 
 {
   "gateway": "RAZORPAY",
   "credentials": {
     "key_id": "rzp_live_YourKeyHere",
+
     "key_secret": "YourSecretHere",
     "webhook_secret": "whsec_YourWebhookSecret"
   },
@@ -110,6 +136,7 @@ Plans are managed in the payment engine as the single source of financial truth.
 
 ```http
 POST /api/v1/plans
+X-API-Key: pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f
 Content-Type: application/json
 
 {
@@ -125,6 +152,7 @@ Content-Type: application/json
 Client apps query active plans to display current pricing:
 ```http
 GET /api/v1/plans?app_id=project_alpha
+X-API-Key: pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f
 ```
 
 ### 4. Initiate Payment (Normalized Checkout Response)
@@ -132,6 +160,7 @@ The client frontend asks to purchase a plan using their preferred gateway:
 
 ```http
 POST /api/v1/payments/create
+X-API-Key: pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f
 Content-Type: application/json
 
 {
@@ -175,6 +204,7 @@ Content-Type: application/json
 Synchronous verification callback from checkout:
 ```http
 POST /api/v1/payments/verify
+X-API-Key: pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f
 Content-Type: application/json
 
 {
@@ -190,7 +220,7 @@ Content-Type: application/json
 ```
 
 ### 6. Gateway Webhook Listener (Source of Truth)
-Configure in gateway dashboards (segregated by gateway and app tenant):
+Configure in gateway dashboards (segregated by gateway and app tenant). Webhooks are authenticated via the gateway's HMAC signature directly and do **not** require an API key:
 - URL: `https://payments.yourdomain.com/api/v1/webhooks/RAZORPAY/project_alpha`
 - URL: `https://payments.yourdomain.com/api/v1/webhooks/STRIPE/project_alpha`
 - URL: `https://payments.yourdomain.com/api/v1/webhooks/PAYPAL/project_alpha`
@@ -199,6 +229,7 @@ Configure in gateway dashboards (segregated by gateway and app tenant):
 Client apps check if a user currently has active access and how many days are left:
 ```http
 GET /api/v1/entitlements/check?app_id=project_alpha&user_id=user_101
+X-API-Key: pe_project__37bc3b910c49b0a955a9a3431b7e5d854ba9061f
 ```
 
 **Response:**
@@ -216,11 +247,73 @@ GET /api/v1/entitlements/check?app_id=project_alpha&user_id=user_101
 
 ---
 
+## 🌿 Admin Dashboard & Control Center
+
+The engine features a built-in, lightweight SPA dashboard styled with a calming light green theme. It is served directly by FastAPI under `/admin` (zero npm or Node.js build dependencies required).
+
+### Accessing the Dashboard:
+1. Start the server: `uvicorn app.main:app --reload --port 8000`
+2. Open in your browser: `http://localhost:8000/admin` (or `http://localhost:8000/`)
+
+### Authentication & Whitelist Workflow:
+1. Configure allowed administrator emails in `.env`:
+   ```env
+   ADMIN_EMAILS="admin@example.com,owner@example.com"
+   JWT_SECRET_KEY="your-jwt-secret-key-change-in-production"
+   JWT_EXPIRE_HOURS=24
+   ```
+2. **First-time setup**: Entering a whitelisted email prompts for administrator name and password creation.
+3. **Daily Login**: Returning admins enter their password and receive a 24-hour cryptographically signed JWT (`HS256`).
+4. **Security & Whitelist Enforcement**: Emails outside `ADMIN_EMAILS` are rejected. If an admin is removed from `.env`, their JWT token is immediately revoked upon next request.
+
+### Control Center Capabilities:
+- **Tenant Apps (`/apps`)**: Only admins can onboard new client applications. Admins can rotate client API keys directly without needing the old secret key.
+- **Dynamic Plan Catalog (`/plans`)**: Create, edit pricing, validity duration, and toggle active status.
+- **Payments & Orders (`/payments`)**: Live transaction feed with status pills, filtering by gateway, app, and user ID.
+- **User Entitlements (`/entitlements`)**: View and modify prepaid validity windows and access status (`ACTIVE`, `EXPIRED`, `REVOKED`).
+- **Gateway Configs (`/app-gateway-configs`)**: Manage per-tenant merchant configurations.
+- **Pagination & Filters**: Server-side pagination and real-time search across all modules.
+
+---
+
+## ☁️ Cloudflare Workers & D1 Deployment
+
+
+The engine supports deployment to **Cloudflare Python Workers** using native **Cloudflare D1 bindings (`env.DB`)**:
+
+### 1. Initialize Cloudflare D1 Tables
+Use Wrangler to provision the schema in your Cloudflare D1 database:
+```powershell
+# Create the database in Cloudflare (if not already created)
+npx wrangler d1 create payments_db
+
+# Execute the schema DDL against your remote D1 database
+npx wrangler d1 execute payments_db --file=schema.sql --remote
+```
+
+### 2. Configure `wrangler.toml`
+Update `database_id` in `wrangler.toml` with your Cloudflare D1 database UUID.
+
+### 3. Run Locally with Wrangler or Deploy to Cloudflare Edge
+```powershell
+# Test locally with Wrangler
+npx wrangler dev
+
+# Deploy to Cloudflare global network
+npx wrangler deploy
+```
+
+---
+
 ## 🧪 Running Verification Tests
 ```powershell
-# Run end-to-end service lifecycle test
+# Run end-to-end service lifecycle test (Local SQLite)
 .\venv\Scripts\python.exe test_engine.py
+
+# Run Cloudflare D1 native integration test
+.\venv\Scripts\python.exe test_d1_engine.py
 
 # Run FastAPI HTTP integration test
 .\venv\Scripts\python.exe test_api_endpoints.py
 ```
+

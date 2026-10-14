@@ -1,48 +1,93 @@
-from typing import List
+from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.dto.plan_dto import CreatePlanRequest, UpdatePlanRequest, PlanResponse
+from app.dto.pagination_dto import PaginatedResponse, PaginationMeta
 from app.services.plan_service import PlanService
-from app.core.dependencies import get_plan_service
+from app.core.dependencies import get_plan_service, get_current_caller, verify_app_access, Caller
 
 router = APIRouter(prefix="/api/v1/plans", tags=["Dynamic Plan Catalog"])
 
 @router.post("", response_model=PlanResponse, status_code=status.HTTP_201_CREATED)
 async def create_plan(
     request: CreatePlanRequest,
+    caller: Caller = Depends(get_current_caller),
     service: PlanService = Depends(get_plan_service)
 ):
+    verify_app_access(caller, request.app_id)
     try:
         plan = await service.create_plan(request)
         return PlanResponse.model_validate(plan)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-@router.get("", response_model=List[PlanResponse])
+@router.get("", response_model=Union[PaginatedResponse[PlanResponse], List[PlanResponse]])
 async def list_plans(
-    app_id: str = Query(..., description="App slug to fetch plans for"),
-    active_only: bool = Query(True, description="Filter for active plans only"),
+    app_id: Optional[str] = Query(None, description="App slug to fetch plans for"),
+    active_only: Optional[bool] = Query(None, description="Filter for active plans only"),
+    page: Optional[int] = Query(None, ge=1, description="Page number for pagination"),
+    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
+    search: Optional[str] = Query(None, description="Search plan name or ID"),
+    caller: Caller = Depends(get_current_caller),
     service: PlanService = Depends(get_plan_service)
 ):
-    plans = await service.get_plans_by_app(app_id=app_id, active_only=active_only)
-    return [PlanResponse.model_validate(p) for p in plans]
+    if caller.is_app:
+        if app_id:
+            verify_app_access(caller, app_id)
+        else:
+            app_id = caller.app.id
+
+    if page is not None:
+        items, total = await service.get_paginated_plans(
+            page=page,
+            page_size=page_size,
+            app_id=app_id,
+            active_only=active_only,
+            search=search
+        )
+        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+        return PaginatedResponse(
+            items=[PlanResponse.model_validate(p) for p in items],
+            pagination=PaginationMeta(
+                page=page,
+                page_size=page_size,
+                total_records=total,
+                total_pages=total_pages,
+                has_next=page < total_pages,
+                has_prev=page > 1
+            )
+        )
+    else:
+        # Non-paginated legacy response for backward compatibility
+        if app_id:
+            plans = await service.get_plans_by_app(app_id=app_id, active_only=active_only if active_only is not None else True)
+        else:
+            plans, _ = await service.get_paginated_plans(page=1, page_size=1000, active_only=active_only)
+        return [PlanResponse.model_validate(p) for p in plans]
 
 @router.get("/{plan_id}", response_model=PlanResponse)
 async def get_plan(
     plan_id: str,
+    caller: Caller = Depends(get_current_caller),
     service: PlanService = Depends(get_plan_service)
 ):
     plan = await service.get_plan(plan_id)
     if not plan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Plan '{plan_id}' not found.")
+    verify_app_access(caller, plan.app_id)
     return PlanResponse.model_validate(plan)
 
+@router.put("/{plan_id}", response_model=PlanResponse)
 @router.patch("/{plan_id}", response_model=PlanResponse)
 async def update_plan(
     plan_id: str,
     request: UpdatePlanRequest,
+    caller: Caller = Depends(get_current_caller),
     service: PlanService = Depends(get_plan_service)
 ):
-    updated = await service.update_plan(plan_id, request)
-    if not updated:
+    plan = await service.get_plan(plan_id)
+    if not plan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Plan '{plan_id}' not found.")
+    verify_app_access(caller, plan.app_id)
+
+    updated = await service.update_plan(plan_id, request)
     return PlanResponse.model_validate(updated)

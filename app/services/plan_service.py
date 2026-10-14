@@ -27,7 +27,8 @@ class PlanService:
             amount=req.amount,
             currency=req.currency.upper(),
             duration_days=req.duration_days,
-            is_active=True
+            is_active=True,
+            meta_data=req.metadata or {}
         )
         await self.plan_repo.create(plan)
         await self.session.commit()
@@ -54,7 +55,31 @@ class PlanService:
             plan.duration_days = req.duration_days
         if req.is_active is not None:
             plan.is_active = req.is_active
+        if req.metadata is not None:
+            plan.meta_data = req.metadata
 
         await self.plan_repo.update(plan)
         await self.session.commit()
         return plan
+
+    async def get_paginated_plans(
+        self,
+        page: int = 1,
+        page_size: int = 20,
+        app_id: Optional[str] = None,
+        active_only: Optional[bool] = None,
+        search: Optional[str] = None
+    ) -> tuple[Sequence[Plan], int]:
+        filters = []
+        if app_id:
+            filters.append(Plan.app_id == app_id)
+        if active_only is not None:
+            filters.append(Plan.is_active == active_only)
+        if search:
+            filters.append(Plan.name.ilike(f"%{search}%") | Plan.id.ilike(f"%{search}%"))
+
+        skip = (page - 1) * page_size
+        total = await self.plan_repo.count(where_clauses=filters)
+        items = await self.plan_repo.get_paginated(skip=skip, limit=page_size, order_by=Plan.created_at.desc(), where_clauses=filters)
+        return items, total
+

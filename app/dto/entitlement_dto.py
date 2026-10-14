@@ -24,3 +24,8 @@ class AccessCheckResponse(BaseModel):
     starts_at: Optional[datetime] = None
     expires_at: Optional[datetime] = None
     days_remaining: Optional[int] = None
+
+class UpdateEntitlementRequest(BaseModel):
+    status: Optional[str] = None
+    expires_at: Optional[datetime] = None
+
