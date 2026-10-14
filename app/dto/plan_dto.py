@@ -1,0 +1,31 @@
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, Field
+
+class CreatePlanRequest(BaseModel):
+    id: str = Field(..., description="Unique plan slug, e.g. 'pro_monthly'")
+    app_id: str = Field(..., description="App slug this plan belongs to")
+    name: str = Field(..., description="Display name, e.g. 'Pro Monthly Plan'")
+    amount: float = Field(..., gt=0, description="Plan price, e.g. 999.00")
+    currency: str = Field("INR", min_length=3, max_length=3, description="Currency code (INR, USD, etc.)")
+    duration_days: int = Field(..., gt=0, description="Validity period in days, e.g. 30")
+
+class UpdatePlanRequest(BaseModel):
+    name: Optional[str] = None
+    amount: Optional[float] = Field(None, gt=0)
+    currency: Optional[str] = Field(None, min_length=3, max_length=3)
+    duration_days: Optional[int] = Field(None, gt=0)
+    is_active: Optional[bool] = None
+
+class PlanResponse(BaseModel):
+    id: str
+    app_id: str
+    name: str
+    amount: float
+    currency: str
+    duration_days: int
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
