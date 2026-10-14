@@ -499,6 +499,14 @@
       const d = new Date(val);
       return isNaN(d.getTime()) ? String(val) : `<span title="${val}">${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>`;
     }
+    if (type === "json" || (typeof val === "object" && val !== null)) {
+      if (val === null || val === undefined) return '<span class="text-slate-300">{}</span>';
+      const isObj = typeof val === "object";
+      const count = isObj ? Object.keys(val).length : 0;
+      if (count === 0) return '<span class="text-slate-300">{}</span>';
+      const preview = isObj ? JSON.stringify(val) : String(val);
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono bg-slate-100 text-slate-700 truncate max-w-[200px]" title="${escapeHtml(preview)}">${escapeHtml(preview)}</span>`;
+    }
 
     return `<span class="truncate max-w-xs block">${escapeHtml(String(val))}</span>`;
   }
@@ -598,11 +606,19 @@
     modalReadonlyFields.innerHTML = "";
     Object.entries(record).forEach(([k, v]) => {
       const div = document.createElement("div");
-      div.className = "flex flex-col";
-      div.innerHTML = `
-        <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">${k}</span>
-        <span class="text-xs font-medium text-slate-800 break-words mt-0.5">${escapeHtml(String(v !== null ? v : "—"))}</span>
-      `;
+      if (typeof v === "object" && v !== null && Object.keys(v).length > 0) {
+        div.className = "flex flex-col col-span-2";
+        div.innerHTML = `
+          <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">${k}</span>
+          <pre class="text-[11px] font-mono bg-slate-50 p-2.5 rounded-xl border border-slate-200 mt-1 max-h-36 overflow-auto whitespace-pre-wrap">${escapeHtml(JSON.stringify(v, null, 2))}</pre>
+        `;
+      } else {
+        div.className = "flex flex-col";
+        div.innerHTML = `
+          <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">${k}</span>
+          <span class="text-xs font-medium text-slate-800 break-words mt-0.5">${typeof v === "object" ? "{}" : escapeHtml(String(v !== null ? v : "—"))}</span>
+        `;
+      }
       modalReadonlyFields.appendChild(div);
     });
 

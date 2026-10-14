@@ -46,7 +46,8 @@ const ADMIN_CONFIG = {
         { field: "name", label: "Plan Name" },
         { field: "amount", label: "Amount", type: "currency" },
         { field: "duration_days", label: "Duration (Days)" },
-        { field: "is_active", label: "Status", type: "boolean_status" }
+        { field: "is_active", label: "Status", type: "boolean_status" },
+        { field: "metadata", label: "Metadata", type: "json" }
       ],
       filters: [
         { field: "app_id", label: "App ID", type: "text", placeholder: "Filter by App ID..." },
@@ -63,7 +64,8 @@ const ADMIN_CONFIG = {
         { field: "amount", label: "Amount", type: "number", required: true },
         { field: "currency", label: "Currency (e.g. INR, USD)", type: "text", required: true },
         { field: "duration_days", label: "Duration (Days)", type: "number", required: true },
-        { field: "is_active", label: "Active Plan", type: "checkbox" }
+        { field: "is_active", label: "Active Plan", type: "checkbox" },
+        { field: "metadata", label: "Metadata (JSON)", type: "textarea", placeholder: '{\n  "tier": "gold"\n}' }
       ],
       allowCreate: true,
       createFields: [
@@ -90,6 +92,7 @@ const ADMIN_CONFIG = {
         { field: "amount", label: "Amount", type: "currency" },
         { field: "gateway", label: "Gateway", type: "badge" },
         { field: "status", label: "Status", type: "status_pill" },
+        { field: "metadata", label: "Metadata", type: "json" },
         { field: "created_at", label: "Created At", type: "datetime" }
       ],
       filters: [
