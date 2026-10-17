@@ -792,7 +792,7 @@
     if (!confirm(`Are you sure you want to rotate the API key for app '${appId}'?`)) return;
 
     try {
-      const res = await fetch(`/api/v1/apps/${appId}/rotate-key`, {
+      const res = await fetch(`/api/v1/admin/apps/${appId}/rotate-key`, {
         method: "POST",
         headers: { "Authorization": `Bearer ${token}` }
       });

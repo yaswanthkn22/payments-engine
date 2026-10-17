@@ -1,4 +1,4 @@
-from typing import AsyncGenerator, Any, Optional, Union
+from typing import AsyncGenerator, Any, Optional
 from fastapi import Depends, Request, HTTPException, Security, status
 from fastapi.security import APIKeyHeader, HTTPBearer, HTTPAuthorizationCredentials
 from app.core.database import AsyncSessionLocal
@@ -14,28 +14,6 @@ from app.services.admin_service import AdminService
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 bearer_scheme = HTTPBearer(auto_error=False)
-
-class Caller:
-    """Represents the authenticated caller context (either a Tenant App or an Admin)."""
-    def __init__(self, app: Optional[App] = None, admin: Optional[Admin] = None):
-        self.app = app
-        self.admin = admin
-
-    @property
-    def is_admin(self) -> bool:
-        return self.admin is not None
-
-    @property
-    def is_app(self) -> bool:
-        return self.app is not None
-
-    @property
-    def identifier(self) -> str:
-        if self.is_admin:
-            return f"admin:{self.admin.email}"
-        elif self.is_app:
-            return f"app:{self.app.id}"
-        return "anonymous"
 
 async def get_session(request: Request) -> AsyncGenerator[Any, None]:
     """
@@ -139,80 +117,4 @@ async def get_current_app(
         )
 
     return app
-
-async def get_current_caller(
-    credentials: Optional[HTTPAuthorizationCredentials] = Security(bearer_scheme),
-    api_key: Optional[str] = Security(api_key_header),
-    admin_service: AdminService = Depends(get_admin_service),
-    app_service: AppService = Depends(get_app_service)
-) -> Caller:
-    """
-    Unified dependency that authenticates EITHER:
-    1. An Admin via 'Authorization: Bearer <JWT>'
-    2. A Client App Tenant via 'X-API-Key'
-    Raises HTTP 401 if neither or invalid credentials provided.
-    """
-    # 1. Try Admin Bearer Token
-    if credentials and credentials.credentials:
-        try:
-            payload = decode_jwt_token(credentials.credentials)
-            admin_id = payload.get("sub")
-            if admin_id:
-                admin = await admin_service.get_admin_by_id(admin_id)
-                if admin and admin.email.lower() in settings.admin_emails_set:
-                    return Caller(admin=admin)
-        except Exception:
-            pass
-
-    # 2. Try Client App API Key
-    if api_key:
-        app = await app_service.get_app_by_api_key(api_key)
-        if app:
-            return Caller(app=app)
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentication failed: Invalid 'X-API-Key' provided."
-            )
-
-    # If Bearer was provided but invalid:
-    if credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication failed: Invalid or expired Bearer token."
-        )
-
-    # 3. Neither provided
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Authentication failed: Missing 'X-API-Key' or 'Authorization: Bearer' header."
-    )
-
-def verify_app_access(caller: Union[Caller, App, Admin], target_app_id: str) -> None:
-    """
-    Ensures that the authenticated caller has access to the target app resources:
-    - Admins have universal access across ALL apps.
-    - Tenant apps can ONLY access their own resources.
-    """
-    if isinstance(caller, Admin):
-        return
-
-    if isinstance(caller, Caller):
-        if caller.is_admin:
-            return
-        if caller.is_app:
-            if caller.app.id != target_app_id:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail=f"Forbidden: Authenticated app '{caller.app.id}' cannot access resources belonging to '{target_app_id}'."
-                )
-            return
-
-    if isinstance(caller, App):
-        if caller.id != target_app_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Forbidden: Authenticated app '{caller.id}' cannot access resources belonging to '{target_app_id}'."
-            )
-        return
 

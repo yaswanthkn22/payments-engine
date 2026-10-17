@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Dict, Any, Optional, List
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, model_validator
 from app.domain.enums import GatewayType
+from app.dto.gateway_dto import validate_gateway_credentials
 
 class CreateAppRequest(BaseModel):
     id: str = Field(..., description="Unique slug for app, e.g. 'project_alpha'")
@@ -31,12 +32,12 @@ class ConfigureGatewayRequest(BaseModel):
     credentials: Dict[str, Any] = Field(..., description="Gateway specific API keys, secrets, and webhook secrets")
     is_active: bool = True
 
-    @field_validator("credentials")
-    @classmethod
-    def validate_credentials(cls, v: Dict[str, Any]) -> Dict[str, Any]:
-        if not v or not isinstance(v, dict):
+    @model_validator(mode="after")
+    def validate_gateway_credentials(self) -> "ConfigureGatewayRequest":
+        if not self.credentials or not isinstance(self.credentials, dict):
             raise ValueError("Credentials must be a non-empty dictionary.")
-        return v
+        self.credentials = validate_gateway_credentials(self.gateway, self.credentials)
+        return self
 
 class ConfigureGatewaysBatchRequest(BaseModel):
     gateways: List[ConfigureGatewayRequest] = Field(..., min_length=1, description="List of gateway configurations to insert or update")
@@ -47,12 +48,12 @@ class CreateAppGatewayConfigDirectRequest(BaseModel):
     credentials: Dict[str, Any] = Field(..., description="Gateway specific API keys, secrets, and webhook secrets")
     is_active: bool = True
 
-    @field_validator("credentials")
-    @classmethod
-    def validate_credentials(cls, v: Dict[str, Any]) -> Dict[str, Any]:
-        if not v or not isinstance(v, dict):
+    @model_validator(mode="after")
+    def validate_gateway_credentials(self) -> "CreateAppGatewayConfigDirectRequest":
+        if not self.credentials or not isinstance(self.credentials, dict):
             raise ValueError("Credentials must be a non-empty dictionary.")
-        return v
+        self.credentials = validate_gateway_credentials(self.gateway, self.credentials)
+        return self
 
 class AppGatewayConfigResponse(BaseModel):
     id: int
@@ -78,5 +79,3 @@ class UpdateAppRequest(BaseModel):
 class UpdateAppGatewayConfigRequest(BaseModel):
     is_active: Optional[bool] = None
     credentials: Optional[Dict[str, Any]] = None
-
-

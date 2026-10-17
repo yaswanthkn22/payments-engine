@@ -11,7 +11,7 @@ const ADMIN_CONFIG = {
       id: "apps",
       name: "Tenant Apps",
       icon: "app-window",
-      endpoint: "/api/v1/apps",
+      endpoint: "/api/v1/admin/apps",
       primaryKey: "id",
       description: "Registered client applications and API key identities",
       columns: [
@@ -37,7 +37,7 @@ const ADMIN_CONFIG = {
       id: "plans",
       name: "Dynamic Plans",
       icon: "tags",
-      endpoint: "/api/v1/plans",
+      endpoint: "/api/v1/admin/plans",
       primaryKey: "id",
       description: "Subscription & prepaid validity pricing catalog",
       columns: [
@@ -82,7 +82,7 @@ const ADMIN_CONFIG = {
       id: "payments",
       name: "Payments & Orders",
       icon: "credit-card",
-      endpoint: "/api/v1/payments",
+      endpoint: "/api/v1/admin/payments",
       primaryKey: "id",
       description: "Financial order lifecycles and transactions",
       columns: [
@@ -128,7 +128,7 @@ const ADMIN_CONFIG = {
       id: "user_entitlements",
       name: "User Entitlements",
       icon: "shield-check",
-      endpoint: "/api/v1/entitlements",
+      endpoint: "/api/v1/admin/entitlements",
       primaryKey: "id",
       description: "Active access windows and prepaid validity",
       columns: [
@@ -166,9 +166,9 @@ const ADMIN_CONFIG = {
       id: "app_gateway_configs",
       name: "Gateway Configs",
       icon: "key",
-      endpoint: "/api/v1/apps/configs/all",
-      createEndpoint: "/api/v1/apps/configs",
-      updateEndpointPrefix: "/api/v1/apps/configs",
+      endpoint: "/api/v1/admin/gateway-configs",
+      createEndpoint: "/api/v1/admin/gateway-configs",
+      updateEndpointPrefix: "/api/v1/admin/gateway-configs",
       primaryKey: "id",
       description: "Per-tenant gateway credentials and active statuses",
       allowCreate: true,

@@ -1,26 +1,33 @@
 from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.domain.app import App
 from app.dto.payment_dto import (
     CreatePaymentRequest,
     CreatePaymentResponse,
     VerifyPaymentRequest,
     VerifyPaymentResponse,
-    PaymentStatusResponse,
-    UpdatePaymentRequest
+    PaymentStatusResponse
 )
 from app.dto.pagination_dto import PaginatedResponse, PaginationMeta
 from app.services.payment_service import PaymentService
-from app.core.dependencies import get_payment_service, get_current_caller, verify_app_access, Caller
+from app.core.dependencies import get_payment_service, get_current_app
 
-router = APIRouter(prefix="/api/v1/payments", tags=["Payments & Orders"])
+router = APIRouter(prefix="/api/v1/payments", tags=["Client Payments & Orders"])
 
 @router.post("/create", response_model=CreatePaymentResponse, status_code=status.HTTP_201_CREATED)
 async def create_payment_order(
     request: CreatePaymentRequest,
-    caller: Caller = Depends(get_current_caller),
+    current_app: App = Depends(get_current_app),
     service: PaymentService = Depends(get_payment_service)
 ):
-    verify_app_access(caller, request.app_id)
+    """Initiates a payment order for the authenticated tenant app."""
+    if request.app_id != current_app.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Forbidden: Authenticated app '{current_app.id}' cannot initiate payments for '{request.app_id}'."
+        )
+
     try:
         return await service.initiate_payment(request)
     except ValueError as e:
@@ -29,10 +36,16 @@ async def create_payment_order(
 @router.post("/verify", response_model=VerifyPaymentResponse)
 async def verify_payment(
     request: VerifyPaymentRequest,
-    caller: Caller = Depends(get_current_caller),
+    current_app: App = Depends(get_current_app),
     service: PaymentService = Depends(get_payment_service)
 ):
-    verify_app_access(caller, request.app_id)
+    """Verifies a completed payment for the authenticated tenant app."""
+    if request.app_id != current_app.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Forbidden: Authenticated app '{current_app.id}' cannot verify payments for '{request.app_id}'."
+        )
+
     try:
         return await service.verify_payment(request)
     except ValueError as e:
@@ -40,27 +53,23 @@ async def verify_payment(
 
 @router.get("", response_model=Union[PaginatedResponse[PaymentStatusResponse], List[PaymentStatusResponse]])
 async def list_payments(
-    app_id: Optional[str] = Query(None, description="App slug to filter by"),
-    user_id: Optional[str] = Query(None, description="User ID to filter by"),
+    user_id: Optional[str] = Query(None, description="Filter by user ID"),
     gateway: Optional[str] = Query(None, description="RAZORPAY, STRIPE, or PAYPAL"),
-    status: Optional[str] = Query(None, description="PENDING, SUCCESS, or FAILED"),
+    status_filter: Optional[str] = Query(None, alias="status", description="PENDING, SUCCESS, or FAILED"),
     search: Optional[str] = Query(None, description="Search term for payment ID or user ID"),
     page: Optional[int] = Query(None, ge=1, description="Page number for pagination"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
-    caller: Caller = Depends(get_current_caller),
+    current_app: App = Depends(get_current_app),
     service: PaymentService = Depends(get_payment_service)
 ):
-    """Lists payments with filtering and optional pagination."""
-    if caller.is_app:
-        app_id = caller.app.id
-
+    """Lists payments belonging to the authenticated tenant app."""
     items, total = await service.get_paginated_payments(
         page=page or 1,
         page_size=page_size,
-        app_id=app_id,
+        app_id=current_app.id,
         user_id=user_id,
         gateway=gateway,
-        status=status,
+        status=status_filter,
         search=search
     )
     resp_items = [PaymentStatusResponse.model_validate(p) for p in items]
@@ -83,41 +92,32 @@ async def list_payments(
 @router.get("/{payment_id}", response_model=PaymentStatusResponse)
 async def get_payment(
     payment_id: str,
-    caller: Caller = Depends(get_current_caller),
+    current_app: App = Depends(get_current_app),
     service: PaymentService = Depends(get_payment_service)
 ):
+    """Retrieves payment details for an order belonging to the authenticated tenant app."""
     payment = await service.get_payment(payment_id)
     if not payment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Payment '{payment_id}' not found.")
-    verify_app_access(caller, payment.app_id)
+    if payment.app_id != current_app.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Forbidden: Authenticated app '{current_app.id}' cannot access resources belonging to '{payment.app_id}'."
+        )
     return PaymentStatusResponse.model_validate(payment)
-
-@router.put("/{payment_id}", response_model=PaymentStatusResponse)
-async def update_payment(
-    payment_id: str,
-    request: UpdatePaymentRequest,
-    caller: Caller = Depends(get_current_caller),
-    service: PaymentService = Depends(get_payment_service)
-):
-    """Updates a payment status (e.g. admin reconciliation)."""
-    payment = await service.get_payment(payment_id)
-    if not payment:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Payment '{payment_id}' not found.")
-    verify_app_access(caller, payment.app_id)
-
-    try:
-        updated = await service.update_payment(payment_id, request)
-        return PaymentStatusResponse.model_validate(updated)
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 @router.get("/user/{user_id}", response_model=List[PaymentStatusResponse])
 async def list_user_payments(
     user_id: str,
-    app_id: str = Query(..., description="App slug"),
-    caller: Caller = Depends(get_current_caller),
+    app_id: Optional[str] = Query(None, description="Optional app slug"),
+    current_app: App = Depends(get_current_app),
     service: PaymentService = Depends(get_payment_service)
 ):
-    verify_app_access(caller, app_id)
-    payments = await service.get_user_payments(app_id=app_id, user_id=user_id)
+    """Lists all payments for a specific user under the authenticated tenant app."""
+    if app_id and app_id != current_app.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Forbidden: Authenticated app '{current_app.id}' cannot access resources belonging to '{app_id}'."
+        )
+    payments = await service.get_user_payments(app_id=current_app.id, user_id=user_id)
     return [PaymentStatusResponse.model_validate(p) for p in payments]

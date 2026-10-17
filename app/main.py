@@ -12,7 +12,8 @@ from app.controllers import (
     payment_router,
     webhook_router,
     entitlement_router,
-    admin_auth_router
+    admin_auth_router,
+    admin_router
 )
 
 @asynccontextmanager
@@ -43,6 +44,7 @@ app.add_middleware(
 
 # Register Controller Routers
 app.include_router(admin_auth_router)
+app.include_router(admin_router)
 app.include_router(app_router)
 app.include_router(plan_router)
 app.include_router(payment_router)

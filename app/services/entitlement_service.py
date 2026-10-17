@@ -35,6 +35,9 @@ class EntitlementService:
     async def get_user_entitlement(self, app_id: str, user_id: str) -> Optional[UserEntitlement]:
         return await self.entitlement_repo.get_user_entitlement(app_id, user_id)
 
+    async def get_entitlement_by_id(self, entitlement_id: int) -> Optional[UserEntitlement]:
+        return await self.entitlement_repo.get_by_id(entitlement_id)
+
     async def get_paginated_entitlements(
         self,
         page: int = 1,
