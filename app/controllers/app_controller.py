@@ -1,5 +1,6 @@
-from typing import List, Union
+from typing import List, Union, Any
 from fastapi import APIRouter, Body, Depends, HTTPException, status
+from pydantic import ValidationError
 
 from app.domain.app import App
 from app.dto.app_dto import (
@@ -38,7 +39,7 @@ async def get_app(
 @router.post("/{app_id}/gateways", response_model=List[AppGatewayConfigResponse], status_code=status.HTTP_200_OK)
 async def configure_gateways(
     app_id: str,
-    request: Union[List[ConfigureGatewayRequest], ConfigureGatewaysBatchRequest, ConfigureGatewayRequest] = Body(...),
+    request: Any = Body(..., description="List of gateway configurations or single configuration"),
     current_app: App = Depends(get_current_app),
     service: AppService = Depends(get_app_service)
 ):
@@ -52,14 +53,35 @@ async def configure_gateways(
             detail=f"Forbidden: Authenticated app '{current_app.id}' cannot access resources belonging to '{app_id}'."
         )
 
-    try:
-        if isinstance(request, list):
-            req_list = request
-        elif isinstance(request, ConfigureGatewaysBatchRequest):
-            req_list = request.gateways
-        else:
-            req_list = [request]
+    if isinstance(request, ConfigureGatewaysBatchRequest):
+        req_list = request.gateways
+    elif isinstance(request, list):
+        if not request:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one gateway configuration must be provided.")
+        try:
+            req_list = [
+                item if isinstance(item, ConfigureGatewayRequest) else ConfigureGatewayRequest.model_validate(item)
+                for item in request
+            ]
+        except (ValidationError, ValueError) as e:
+            err_msg = str(e)
+            if isinstance(e, ValidationError):
+                err_msgs = [err.get("msg", "").replace("Value error, ", "") for err in e.errors()]
+                err_msg = "; ".join(err_msgs)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
+    else:
+        try:
+            req_list = [
+                request if isinstance(request, ConfigureGatewayRequest) else ConfigureGatewayRequest.model_validate(request)
+            ]
+        except (ValidationError, ValueError) as e:
+            err_msg = str(e)
+            if isinstance(e, ValidationError):
+                err_msgs = [err.get("msg", "").replace("Value error, ", "") for err in e.errors()]
+                err_msg = "; ".join(err_msgs)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
 
+    try:
         configs = await service.configure_gateways(app_id, req_list)
         return [AppGatewayConfigResponse.model_validate(c) for c in configs]
     except ValueError as e:

@@ -1,9 +1,10 @@
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, JSONResponse
 from app.core.config import settings
 from app.core.database import init_db
 from app.controllers import (
@@ -41,6 +42,34 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """
+    Transforms Pydantic validation errors into clean, readable text responses
+    so frontends and API consumers receive actionable messages instead of raw AST traces.
+    """
+    errors = exc.errors()
+    clean_messages = []
+    for err in errors:
+        msg = err.get("msg", "")
+        if msg.startswith("Value error, "):
+            msg = msg[len("Value error, "):]
+        loc_parts = [str(l) for l in err.get("loc", []) if l not in ("body",)]
+        loc = " -> ".join(loc_parts)
+        if loc and not msg.startswith("Input should be a valid list"):
+            clean_messages.append(f"{loc}: {msg}" if loc else msg)
+        elif not loc:
+            clean_messages.append(msg)
+
+    # Filter out union noise if we have more specific errors
+    if len(clean_messages) > 1:
+        filtered = [m for m in clean_messages if "Input should be a valid list" not in m]
+        if filtered:
+            clean_messages = filtered
+
+    detail = "; ".join(clean_messages) if clean_messages else "Request validation failed."
+    return JSONResponse(status_code=422, content={"detail": detail, "errors": errors})
 
 # Register Controller Routers
 app.include_router(admin_auth_router)

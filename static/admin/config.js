@@ -172,6 +172,7 @@ const ADMIN_CONFIG = {
       primaryKey: "id",
       description: "Per-tenant gateway credentials and active statuses",
       allowCreate: true,
+      isBatchGatewayCreate: true,
       createFields: [
         { field: "app_id", label: "App ID", type: "text", required: true, placeholder: "e.g. project_alpha" },
         { field: "gateway", label: "Gateway Type", type: "select", required: true, options: [

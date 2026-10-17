@@ -1,6 +1,7 @@
 from collections import defaultdict
-from typing import List, Optional, Union
+from typing import List, Optional, Union, Any
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from pydantic import ValidationError
 
 from app.domain.admin import Admin
 from app.dto.app_dto import (
@@ -169,19 +170,32 @@ async def admin_list_gateway_configs(
 @router.post("/gateway-configs", response_model=List[AppGatewayConfigResponse], status_code=status.HTTP_200_OK)
 @router.post("/apps/configs", response_model=List[AppGatewayConfigResponse], status_code=status.HTTP_200_OK)
 async def admin_create_gateway_configs(
-    request: Union[List[CreateAppGatewayConfigDirectRequest], CreateAppGatewayConfigDirectRequest] = Body(...),
+    request: Any = Body(..., description="Single gateway config or list of gateway configs"),
     service: AppService = Depends(get_app_service)
 ):
     """
     Creates or updates gateway configurations directly across apps.
     Supports single record or list of records executed in a single atomic transaction.
     """
-    req_list = request if isinstance(request, list) else [request]
-    if not req_list:
+    raw_list = request if isinstance(request, list) else [request]
+    if not raw_list:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="At least one gateway configuration must be provided.")
 
+    validated_reqs: List[CreateAppGatewayConfigDirectRequest] = []
+    try:
+        for idx, item in enumerate(raw_list):
+            if not isinstance(item, dict):
+                raise ValueError(f"Gateway configuration at index {idx} must be a JSON object.")
+            validated_reqs.append(CreateAppGatewayConfigDirectRequest.model_validate(item))
+    except (ValidationError, ValueError) as e:
+        err_msg = str(e)
+        if isinstance(e, ValidationError):
+            err_msgs = [err.get("msg", "").replace("Value error, ", "") for err in e.errors()]
+            err_msg = "; ".join(err_msgs)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
+
     by_app = defaultdict(list)
-    for r in req_list:
+    for r in validated_reqs:
         by_app[r.app_id].append(
             ConfigureGatewayRequest(
                 gateway=r.gateway,

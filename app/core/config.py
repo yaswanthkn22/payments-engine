@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str = "GBY6pAOYUJPflPl06kY-oq1BBeJrZOl2fX0VNRg7WcU="
 
     # Admin Dashboard Authentication
-    ADMIN_EMAILS: str = "admin@example.com,owner@example.com"
+    ADMIN_EMAILS: str = "admin@example.com,owner@example.com,knyaswanth2001@gmail.com"
     JWT_SECRET_KEY: str = "pe-super-secret-admin-jwt-key-change-in-production-2026"
     JWT_EXPIRE_HOURS: int = 24
 

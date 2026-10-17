@@ -809,46 +809,231 @@
     }
   }
 
-  // --- Create Modal ---
-  // --- Create Modal ---
+  // --- Create Modal & Batch Gateway Configurator ---
+  const GATEWAY_TEMPLATES = {
+    RAZORPAY: {
+      json: JSON.stringify({
+        key_id: "rzp_test_SampleKey123",
+        key_secret: "SampleSecret456",
+        webhook_secret: "whsec_Sample789"
+      }, null, 2),
+      help: "Required: key_id, key_secret | Optional: webhook_secret"
+    },
+    STRIPE: {
+      json: JSON.stringify({
+        api_key: "sk_test_SampleStripeKey123",
+        webhook_secret: "whsec_SampleStripe456"
+      }, null, 2),
+      help: "Required: api_key | Optional: webhook_secret"
+    },
+    PAYPAL: {
+      json: JSON.stringify({
+        client_id: "paypal_client_123",
+        client_secret: "paypal_secret_456",
+        is_sandbox: true
+      }, null, 2),
+      help: "Required: client_id, client_secret | Optional: is_sandbox, webhook_id"
+    }
+  };
+
   function openCreateModal() {
-    createModalTitle.textContent = `New ${currentModule.name.replace(/s$/, "")}`;
-    createModalFields.innerHTML = "";
     createModalError.classList.add("hidden");
+    createModalFields.innerHTML = "";
 
-    if (currentModule.createFields) {
-      currentModule.createFields.forEach((field) => {
-        const div = document.createElement("div");
-        div.className = "space-y-1.5";
-        
-        let inputHtml = "";
-        if (field.type === "select") {
-          const opts = (field.options || []).map(o => `<option value="${o.value}">${o.label}</option>`).join("");
-          inputHtml = `<select name="${field.field}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white">${opts}</select>`;
-        } else if (field.type === "textarea") {
-          inputHtml = `<textarea name="${field.field}" rows="4" placeholder="${field.placeholder || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">${field.defaultValue || ''}</textarea>`;
-        } else if (field.type === "checkbox") {
-          inputHtml = `
-            <label class="inline-flex items-center gap-2 cursor-pointer mt-1">
-              <input type="checkbox" name="${field.field}" ${field.defaultValue !== false ? 'checked' : ''} class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300">
-              <span class="text-xs text-slate-600">Active</span>
-            </label>
-          `;
-        } else {
-          inputHtml = `<input type="${field.type || 'text'}" name="${field.field}" ${field.required ? 'required' : ''}
-                 placeholder="${field.placeholder || ''}"
-                 class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500" />`;
-        }
+    const modalCard = document.getElementById("create-modal-card");
+    const modalSubtitle = document.getElementById("create-modal-subtitle");
 
-        div.innerHTML = `
-          <label class="block text-xs font-semibold text-slate-700">${field.label}</label>
-          ${inputHtml}
-        `;
-        createModalFields.appendChild(div);
-      });
+    if (currentModule.isBatchGatewayCreate) {
+      if (modalCard) {
+        modalCard.classList.remove("max-w-lg");
+        modalCard.classList.add("max-w-2xl");
+      }
+      createModalTitle.textContent = "Configure Gateway Credentials (Batch)";
+      if (modalSubtitle) {
+        modalSubtitle.textContent = "Configure one or multiple payment gateways for an app in a single atomic transaction.";
+      }
+      renderBatchGatewayForm();
+    } else {
+      if (modalCard) {
+        modalCard.classList.remove("max-w-2xl");
+        modalCard.classList.add("max-w-lg");
+      }
+      createModalTitle.textContent = `New ${currentModule.name.replace(/s$/, "")}`;
+      if (modalSubtitle) {
+        modalSubtitle.textContent = "Enter details to create a new item";
+      }
+      renderGenericCreateForm();
     }
 
     createModal.classList.remove("hidden");
+  }
+
+  function renderGenericCreateForm() {
+    if (!currentModule.createFields) return;
+    currentModule.createFields.forEach((field) => {
+      const div = document.createElement("div");
+      div.className = "space-y-1.5";
+      
+      let inputHtml = "";
+      if (field.type === "select") {
+        const opts = (field.options || []).map(o => `<option value="${o.value}">${o.label}</option>`).join("");
+        inputHtml = `<select name="${field.field}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white">${opts}</select>`;
+      } else if (field.type === "textarea") {
+        inputHtml = `<textarea name="${field.field}" rows="4" placeholder="${field.placeholder || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">${field.defaultValue || ''}</textarea>`;
+      } else if (field.type === "checkbox") {
+        inputHtml = `
+          <label class="inline-flex items-center gap-2 cursor-pointer mt-1">
+            <input type="checkbox" name="${field.field}" ${field.defaultValue !== false ? 'checked' : ''} class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300">
+            <span class="text-xs text-slate-600">Active</span>
+          </label>
+        `;
+      } else {
+        inputHtml = `<input type="${field.type || 'text'}" name="${field.field}" ${field.required ? 'required' : ''}
+               placeholder="${field.placeholder || ''}"
+               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500" />`;
+      }
+
+      div.innerHTML = `
+        <label class="block text-xs font-semibold text-slate-700">${field.label}</label>
+        ${inputHtml}
+      `;
+      createModalFields.appendChild(div);
+    });
+  }
+
+  function renderBatchGatewayForm() {
+    createModalFields.innerHTML = `
+      <div class="space-y-4">
+        <!-- Target App ID -->
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-slate-700">
+            Target App ID (slug) <span class="text-rose-500">*</span>
+          </label>
+          <input type="text" id="batch-app-id" name="app_id" required placeholder="e.g. project_alpha"
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500" />
+          <p class="text-[11px] text-slate-400">All configured gateways below will be saved atomically for this app tenant.</p>
+        </div>
+
+        <!-- Section Title & Counter -->
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+          <div class="text-xs font-bold text-slate-800 uppercase tracking-wider">Gateways List</div>
+          <span id="batch-gateway-count-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-brand-50 text-brand-700 border border-brand-200/80">
+            1 Gateway
+          </span>
+        </div>
+
+        <!-- Container for Gateway Cards -->
+        <div id="batch-gateways-container" class="space-y-3"></div>
+
+        <!-- Add Gateway Row Button -->
+        <button type="button" id="add-gateway-row-btn"
+                class="w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-slate-200 hover:border-brand-500 hover:bg-brand-50/50 text-slate-600 hover:text-brand-700 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          <span>+ Add Another Gateway</span>
+        </button>
+      </div>
+    `;
+
+    const container = document.getElementById("batch-gateways-container");
+    const addBtn = document.getElementById("add-gateway-row-btn");
+
+    // Add initial default card
+    addGatewayCard(container, "RAZORPAY");
+
+    addBtn.addEventListener("click", () => {
+      const existing = Array.from(container.querySelectorAll(".batch-gw-select")).map(s => s.value);
+      const all = ["RAZORPAY", "STRIPE", "PAYPAL"];
+      const nextGw = all.find(g => !existing.includes(g)) || "RAZORPAY";
+      addGatewayCard(container, nextGw);
+    });
+  }
+
+  function addGatewayCard(container, defaultGateway) {
+    const cardIndex = container.children.length + 1;
+    const card = document.createElement("div");
+    card.className = "batch-gateway-card bg-slate-50/80 border border-slate-200 rounded-xl p-3.5 space-y-3 relative transition hover:border-slate-300";
+
+    const tmpl = GATEWAY_TEMPLATES[defaultGateway] || GATEWAY_TEMPLATES.RAZORPAY;
+
+    card.innerHTML = `
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200/60">
+        <div class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-brand-100 text-brand-700 text-[10px] font-bold flex items-center justify-center">#</span>
+          <span class="batch-card-num text-xs font-bold text-slate-800">Gateway #${cardIndex}</span>
+        </div>
+        <button type="button" class="remove-gateway-card-btn text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition" title="Remove gateway">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+        <div class="space-y-1">
+          <label class="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider">Gateway Provider</label>
+          <select class="batch-gw-select w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white">
+            <option value="RAZORPAY" ${defaultGateway === "RAZORPAY" ? "selected" : ""}>Razorpay</option>
+            <option value="STRIPE" ${defaultGateway === "STRIPE" ? "selected" : ""}>Stripe</option>
+            <option value="PAYPAL" ${defaultGateway === "PAYPAL" ? "selected" : ""}>PayPal</option>
+          </select>
+        </div>
+
+        <div class="space-y-1 sm:pt-4">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked class="batch-gw-active w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300">
+            <span class="text-xs font-semibold text-slate-700">Enable Active Gateway</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-1">
+        <div class="flex items-center justify-between">
+          <label class="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider">Encrypted Credentials (JSON)</label>
+          <span class="batch-gw-help text-[10px] text-brand-700 font-medium">${tmpl.help}</span>
+        </div>
+        <textarea rows="4" class="batch-gw-creds w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white" placeholder="JSON credentials">${tmpl.json}</textarea>
+      </div>
+    `;
+
+    container.appendChild(card);
+
+    const select = card.querySelector(".batch-gw-select");
+    const textarea = card.querySelector(".batch-gw-creds");
+    const helpSpan = card.querySelector(".batch-gw-help");
+    const removeBtn = card.querySelector(".remove-gateway-card-btn");
+
+    select.addEventListener("change", (e) => {
+      const selectedTmpl = GATEWAY_TEMPLATES[e.target.value];
+      if (selectedTmpl) {
+        textarea.value = selectedTmpl.json;
+        helpSpan.textContent = selectedTmpl.help;
+      }
+    });
+
+    removeBtn.addEventListener("click", () => {
+      if (container.children.length <= 1) {
+        showToast("At least one gateway must be configured.", "error");
+        return;
+      }
+      card.remove();
+      updateBatchCardNumbers(container);
+    });
+
+    updateBatchCardNumbers(container);
+  }
+
+  function updateBatchCardNumbers(container) {
+    const cards = container.querySelectorAll(".batch-gateway-card");
+    cards.forEach((c, i) => {
+      const numSpan = c.querySelector(".batch-card-num");
+      if (numSpan) numSpan.textContent = `Gateway #${i + 1}`;
+      const remBtn = c.querySelector(".remove-gateway-card-btn");
+      if (remBtn) {
+        remBtn.style.display = cards.length > 1 ? "block" : "none";
+      }
+    });
+    const badge = document.getElementById("batch-gateway-count-badge");
+    if (badge) {
+      badge.textContent = `${cards.length} Gateway${cards.length > 1 ? 's' : ''}`;
+    }
   }
 
   function closeCreateModal() {
@@ -858,42 +1043,97 @@
 
   async function submitCreateRecord(e) {
     e.preventDefault();
-    const formData = new FormData(createRecordForm);
-    const payload = {};
+    createModalError.classList.add("hidden");
     const submitBtn = document.getElementById("submit-create-btn");
 
-    createModalError.classList.add("hidden");
+    let payload;
 
-    try {
-      currentModule.createFields.forEach((field) => {
-        const rawVal = formData.get(field.field);
-        if (field.type === "number") {
-          payload[field.field] = rawVal ? parseFloat(rawVal) : 0;
-        } else if (field.type === "checkbox") {
-          const chk = createRecordForm.querySelector(`[name="${field.field}"]`);
-          payload[field.field] = chk ? chk.checked : Boolean(rawVal);
-        } else if (field.type === "textarea") {
-          if (field.field === "credentials" || field.field === "metadata") {
-            if (rawVal && rawVal.trim()) {
-              try {
-                payload[field.field] = JSON.parse(rawVal.trim());
-              } catch (err) {
-                throw new Error(`Invalid JSON in ${field.label}: ${err.message}`);
+    if (currentModule.isBatchGatewayCreate) {
+      const appIdInput = document.getElementById("batch-app-id");
+      const appId = appIdInput ? appIdInput.value.trim() : "";
+      if (!appId) {
+        createModalError.textContent = "Target App ID is required.";
+        createModalError.classList.remove("hidden");
+        return;
+      }
+
+      const cards = document.querySelectorAll(".batch-gateway-card");
+      if (cards.length === 0) {
+        createModalError.textContent = "At least one gateway must be configured.";
+        createModalError.classList.remove("hidden");
+        return;
+      }
+
+      const items = [];
+      const seenGateways = new Set();
+
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        const gw = card.querySelector(".batch-gw-select").value;
+        const credsRaw = card.querySelector(".batch-gw-creds").value.trim();
+        const isActive = card.querySelector(".batch-gw-active").checked;
+
+        if (seenGateways.has(gw)) {
+          createModalError.textContent = `Duplicate gateway '${gw}' detected. Each gateway provider can only be configured once per request.`;
+          createModalError.classList.remove("hidden");
+          return;
+        }
+        seenGateways.add(gw);
+
+        let credsObj = {};
+        if (credsRaw) {
+          try {
+            credsObj = JSON.parse(credsRaw);
+          } catch (jsonErr) {
+            createModalError.textContent = `Gateway #${i + 1} (${gw}): Invalid JSON in credentials - ${jsonErr.message}`;
+            createModalError.classList.remove("hidden");
+            return;
+          }
+        }
+
+        items.push({
+          app_id: appId,
+          gateway: gw,
+          credentials: credsObj,
+          is_active: isActive
+        });
+      }
+
+      payload = items;
+    } else {
+      const formData = new FormData(createRecordForm);
+      payload = {};
+      try {
+        currentModule.createFields.forEach((field) => {
+          const rawVal = formData.get(field.field);
+          if (field.type === "number") {
+            payload[field.field] = rawVal ? parseFloat(rawVal) : 0;
+          } else if (field.type === "checkbox") {
+            const chk = createRecordForm.querySelector(`[name="${field.field}"]`);
+            payload[field.field] = chk ? chk.checked : Boolean(rawVal);
+          } else if (field.type === "textarea") {
+            if (field.field === "credentials" || field.field === "metadata") {
+              if (rawVal && rawVal.trim()) {
+                try {
+                  payload[field.field] = JSON.parse(rawVal.trim());
+                } catch (err) {
+                  throw new Error(`Invalid JSON in ${field.label}: ${err.message}`);
+                }
+              } else {
+                payload[field.field] = {};
               }
             } else {
-              payload[field.field] = {};
+              payload[field.field] = rawVal;
             }
           } else {
             payload[field.field] = rawVal;
           }
-        } else {
-          payload[field.field] = rawVal;
-        }
-      });
-    } catch (validationErr) {
-      createModalError.textContent = validationErr.message;
-      createModalError.classList.remove("hidden");
-      return;
+        });
+      } catch (validationErr) {
+        createModalError.textContent = validationErr.message;
+        createModalError.classList.remove("hidden");
+        return;
+      }
     }
 
     submitBtn.disabled = true;
@@ -911,15 +1151,21 @@
       const data = await res.json();
 
       if (!res.ok) {
-        createModalError.textContent = data.detail || "Creation failed.";
+        let errorMsg = "Creation failed.";
+        if (typeof data.detail === "string") {
+          errorMsg = data.detail;
+        } else if (Array.isArray(data.detail)) {
+          errorMsg = data.detail.map(d => d.msg || JSON.stringify(d)).join("; ");
+        }
+        createModalError.textContent = errorMsg;
         createModalError.classList.remove("hidden");
       } else {
         closeCreateModal();
         if (data.api_key) {
-          // Beautiful popup card with copy button
           showKeyModal(data.id, data.api_key);
         } else {
-          showToast("Record created successfully!");
+          const count = Array.isArray(data) ? data.length : 1;
+          showToast(`Successfully configured ${count} gateway(s)!`);
         }
         fetchTableData();
       }

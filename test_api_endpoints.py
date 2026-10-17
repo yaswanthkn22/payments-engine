@@ -132,8 +132,10 @@ async def test_api():
                 }
             ]
         )
-        assert res_bad_creds.status_code == 422
-        print("    Validation - Missing gateway key rejected -> 422 Unprocessable Entity:", res_bad_creds.json()["detail"][0]["msg"])
+        assert res_bad_creds.status_code == 400
+        assert "Invalid credentials for gateway 'RAZORPAY'" in res_bad_creds.json()["detail"]
+        assert "Missing required keys: ['key_secret']" in res_bad_creds.json()["detail"]
+        print("    Validation - Missing gateway key rejected -> 400 with readable detail:", res_bad_creds.json()["detail"])
 
         # 8A: Validation - duplicate gateway error
         res_dup = await client.post(

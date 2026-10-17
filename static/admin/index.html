@@ -321,18 +321,18 @@
 
   <!-- ==================== CREATE NEW RECORD MODAL ==================== -->
   <div id="create-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full border border-brand-100 shadow-2xl overflow-hidden">
-      <div class="bg-slate-50/80 px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+    <div id="create-modal-card" class="bg-white rounded-2xl max-w-lg w-full border border-brand-100 shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col">
+      <div class="bg-slate-50/80 px-6 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
         <div>
           <h3 id="create-modal-title" class="text-base font-bold text-slate-900">Create Record</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Enter details to create a new item</p>
+          <p id="create-modal-subtitle" class="text-xs text-slate-500 mt-0.5">Enter details to create a new item</p>
         </div>
         <button id="close-create-modal-btn" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200/60 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <form id="create-record-form" class="p-6 space-y-4">
+      <form id="create-record-form" class="p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
         <div id="create-modal-fields" class="space-y-3"></div>
         <div id="create-modal-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
         
